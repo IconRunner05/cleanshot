@@ -28,6 +28,13 @@ pub enum Drag {
         from: PointF,
         to: PointF,
     },
+    /// A Ctrl-drag of a shape a tool can edit: on release a copy of `original`, moved whole,
+    /// goes on top, and `original` stays where it is.
+    Copy {
+        original: ShapeEntry,
+        from: PointF,
+        to: PointF,
+    },
     /// A tool dragging one of the handles of a shape it can edit.
     Resize {
         original: ShapeEntry,
@@ -78,8 +85,7 @@ impl Drag {
         at: PointF,
         tolerance: f32,
     ) -> Press {
-        let editable =
-            |entry: &&ShapeEntry| tool == Tool::Select || Tool::drawing(&entry.shape) == tool;
+        let editable = |entry: &&ShapeEntry| edits(tool, entry);
         if let Some(original) = selected.and_then(|id| document.shape(id)).filter(editable)
             && let Some(handle) = handle_at(&original.shape, at, tolerance)
         {
@@ -152,6 +158,29 @@ impl Drag {
         }
     }
 
+    /// A press at `at` with Ctrl held and `tool`: the topmost shape under the pointer that `tool`
+    /// can edit is selected and a drag copies it, a handle included. `None` where there is no
+    /// such shape, and the press is a plain [`Drag::press`].
+    #[must_use]
+    pub fn copy_press(
+        document: &Document,
+        tool: Tool,
+        at: PointF,
+        tolerance: f32,
+    ) -> Option<Press> {
+        let original = shape_at(document, at, tolerance)
+            .and_then(|id| document.shape(id))
+            .filter(|entry| edits(tool, entry))?;
+        Some(Press {
+            selected: Some(original.id),
+            start: Some(Start::Drag(Self::Copy {
+                original: original.clone(),
+                from: at,
+                to: at,
+            })),
+        })
+    }
+
     /// The text box a release opens: a text or bubble the text or bubble tool pressed and let
     /// go of without moving it, so a click on one still types in it, or a new
     /// bubble whose box the bubble tool dragged out, wrapping at the dragged width, or growing
@@ -165,7 +194,9 @@ impl Drag {
                 look,
                 path,
             } => return new_bubble(path, look),
-            Self::Draw { .. } | Self::Resize { .. } | Self::Recrop { .. } => return None,
+            Self::Draw { .. } | Self::Copy { .. } | Self::Resize { .. } | Self::Recrop { .. } => {
+                return None;
+            }
         };
         match tool {
             Tool::Text | Tool::Bubble if from == to => existing_text(original),
@@ -228,7 +259,10 @@ impl Drag {
     pub fn extend(&mut self, at: PointF) {
         match self {
             Self::Draw { path, .. } => path.push(at),
-            Self::Move { to, .. } | Self::Resize { to, .. } | Self::Recrop { to, .. } => *to = at,
+            Self::Move { to, .. }
+            | Self::Copy { to, .. }
+            | Self::Resize { to, .. }
+            | Self::Recrop { to, .. } => *to = at,
         }
     }
 
@@ -251,6 +285,13 @@ impl Drag {
                 original,
                 dragged(&original.shape, offset(*from, *to, constrained)),
             ),
+            Self::Copy { original, from, to } => {
+                let shape = moved(&original.shape, offset(*from, *to, constrained));
+                (shape != original.shape).then_some(Command::Add {
+                    shape,
+                    style: original.style,
+                })
+            }
             Self::Resize {
                 original,
                 handle,
@@ -278,6 +319,12 @@ impl Drag {
             }
         }
     }
+}
+
+/// Whether `tool` selects, moves and resizes `entry`: the select tool any shape, any other tool
+/// the shapes it draws.
+fn edits(tool: Tool, entry: &ShapeEntry) -> bool {
+    tool == Tool::Select || Tool::drawing(&entry.shape) == tool
 }
 
 /// How far a move from `from` to `to` goes; `constrained`, only along its longer axis.
@@ -539,6 +586,37 @@ mod tests {
             4.0,
         );
         assert!(matches!(drag(unselected), Some(Drag::Move { .. })));
+    }
+
+    #[test]
+    fn a_ctrl_drag_adds_a_moved_copy_on_top_even_from_a_handle_and_leaves_the_original() {
+        let (document, box_id, line_id) = document();
+        let original = document.shape(box_id).unwrap().clone();
+        let corner = point(10.0, 10.0);
+        let press = Drag::copy_press(&document, Tool::Select, corner, 4.0).unwrap();
+        assert_eq!(press.selected, Some(box_id));
+        assert_eq!(
+            dragged(press, point(30.0, 50.0), false),
+            Some(Command::Add {
+                shape: moved(&original.shape, point(20.0, 40.0)),
+                style: original.style,
+            })
+        );
+
+        let back = Drag::copy_press(&document, Tool::Select, corner, 4.0).unwrap();
+        assert_eq!(dragged(back, corner, false), None);
+
+        assert_eq!(
+            Drag::copy_press(&document, Tool::Select, point(180.0, 180.0), 4.0),
+            None
+        );
+        assert_eq!(
+            Drag::copy_press(&document, Tool::Rectangle, point(120.0, 100.0), 4.0),
+            None,
+            "a drawing tool copies only the shapes it draws"
+        );
+        let line = Drag::copy_press(&document, Tool::Line, point(120.0, 100.0), 4.0).unwrap();
+        assert_eq!(line.selected, Some(line_id));
     }
 
     #[test]

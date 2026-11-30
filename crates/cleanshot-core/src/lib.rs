@@ -46,7 +46,7 @@ pub use document::{
     SpotlightDim, Style, areas_outside, arrow_head, dimmed_areas, step_numbers,
 };
 pub use drag::{Drag, Press, Start, text_reopened_at};
-pub use history::{Change, Command, CommandError, Cropping, History, Restack};
+pub use history::{Change, Command, CommandError, CopiedShape, Cropping, History, Restack};
 pub use keys::{
     Activity, KeyAction, LineStep, TextKey, action_for_key, closes_window, tooltip_text,
 };

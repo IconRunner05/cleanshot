@@ -45,12 +45,14 @@ pub(crate) enum Pointer {
     /// pixels, a press still grips a shape or handle.
     /// `position` is on the canvas, and `placement` is where the image was when it was pressed.
     /// `double_click` is a second press within the Windows double-click time and distance.
+    /// `ctrl` is Ctrl held, which copies the shape pressed rather than moving it.
     Press {
         at: PointF,
         reach: f32,
         position: Point<Pixels>,
         placement: Placement,
         double_click: bool,
+        ctrl: bool,
     },
     Move {
         at: PointF,
@@ -241,6 +243,7 @@ fn listen_for_pointer(
                 position,
                 placement,
                 double_click: event.click_count > 1,
+                ctrl: event.modifiers.control,
             };
             on_press(press, window, cx);
         }

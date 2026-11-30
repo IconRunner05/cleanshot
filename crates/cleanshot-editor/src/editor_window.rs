@@ -9,10 +9,10 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use cleanshot_core::{
-    Color, ColorValue, Command, CommandError, Cropping, Delivered, DeliveryError, Document, Drag,
-    History, KeyAction, Looks, Monitor, Output, Property, PropertyError, RectF, Restack, RgbaImage,
-    ShapeId, TextBlockError, TextEditError, TextMasks, TextOrigin, Tool, delivery_notice,
-    save_as_notice,
+    Color, ColorValue, Command, CommandError, CopiedShape, Cropping, Delivered, DeliveryError,
+    Document, Drag, History, KeyAction, Looks, Monitor, Output, Property, PropertyError, RectF,
+    Restack, RgbaImage, ShapeId, TextBlockError, TextEditError, TextMasks, TextOrigin, Tool,
+    delivery_notice, save_as_notice,
 };
 use gpui::prelude::FluentBuilder;
 use gpui::{
@@ -136,6 +136,8 @@ struct EditorView {
     /// Set while the Crop tool is picked, and only then.
     cropping: Option<Cropping>,
     selected: Option<ShapeId>,
+    /// The shape Ctrl+C last copied, held in memory only, never on the system clipboard.
+    copied: Option<CopiedShape>,
     drag: Option<Drag>,
     text_box: Option<TextBox>,
     /// The tool groups' and "..." buttons, and their open menu.
@@ -203,6 +205,7 @@ impl EditorView {
             tool: Tool::Select,
             cropping: None,
             selected: None,
+            copied: None,
             drag: None,
             text_box: None,
             menu: None,
@@ -247,6 +250,11 @@ impl EditorView {
             }
             Err(error) => self.notice = Some(refusal(&error).into()),
         }
+    }
+
+    /// Selects the shape on top, where a copy or paste puts its shape.
+    fn select_topmost(&mut self) {
+        self.selected = self.document.shapes().last().map(|entry| entry.id);
     }
 
     /// A strip change: on the open text box, else on the selection, else on how the
@@ -818,6 +826,7 @@ pub(crate) mod bench_hooks {
                     position,
                     placement,
                     double_click: false,
+                    ctrl: false,
                 };
                 view.pointer(press, window, cx);
             }

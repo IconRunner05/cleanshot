@@ -1,6 +1,6 @@
 use cleanshot_core::{
-    Activity, BoxPress, Command, Drag, History, KeyAction, Modifiers, PointF, Press, Start,
-    TextKey, Tool, action_for_key, shape_at, text_reopened_at,
+    Activity, BoxPress, Command, CopiedShape, Drag, History, KeyAction, Modifiers, Output, PointF,
+    Press, Start, TextKey, Tool, action_for_key, shape_at, text_reopened_at,
 };
 use gpui::{Context, KeyDownEvent, ModifiersChangedEvent, Window, point};
 
@@ -33,8 +33,9 @@ impl EditorView {
                 at,
                 reach,
                 double_click,
+                ctrl,
                 ..
-            } => self.press(at, reach, double_click, window, cx),
+            } => self.press(at, reach, double_click, ctrl, window, cx),
             Pointer::Move { position, .. } if self.pan.is_some() => {
                 self.placement = self
                     .pan
@@ -62,7 +63,11 @@ impl EditorView {
                     return;
                 };
                 if let Some(command) = drag.command(shift, |line| line_width(line, window)) {
+                    let copied = matches!(drag, Drag::Copy { .. });
                     self.apply(command);
+                    if copied {
+                        self.select_topmost();
+                    }
                 } else if let Some(origin) = drag.typed_on_release(self.tool) {
                     self.selected = None;
                     self.open_text_box(origin);
@@ -102,6 +107,7 @@ impl EditorView {
         at: PointF,
         reach: f32,
         double_click: bool,
+        ctrl: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -134,8 +140,12 @@ impl EditorView {
             return;
         }
         let look = self.looks.look(self.tool);
-        let Press { selected, start } =
-            Drag::press(&self.document, self.tool, look, self.selected, at, reach);
+        let copy = ctrl
+            .then(|| Drag::copy_press(&self.document, self.tool, at, reach))
+            .flatten();
+        let Press { selected, start } = copy.unwrap_or_else(|| {
+            Drag::press(&self.document, self.tool, look, self.selected, at, reach)
+        });
         self.selected = selected;
         self.drag = None;
         match start {
@@ -239,6 +249,20 @@ impl EditorView {
             KeyAction::FocusNext => window.focus_next(cx),
             KeyAction::FocusPrevious => window.focus_prev(cx),
             KeyAction::Deliver(output) => self.deliver(output),
+            KeyAction::Copy => match self.selected.and_then(|id| self.document.shape(id)) {
+                Some(entry) => {
+                    self.copied = Some(CopiedShape::of(entry));
+                    self.notice = Some("Copied the shape. Ctrl+V pastes it.".into());
+                }
+                None => self.deliver(Output::Copy),
+            },
+            KeyAction::Paste => {
+                if let Some(copied) = &mut self.copied {
+                    let command = copied.paste();
+                    self.apply(command);
+                    self.select_topmost();
+                }
+            }
             KeyAction::SaveAs => self.save_as(window, cx),
             KeyAction::CloseWindow => window.remove_window(),
             KeyAction::ApplyCrop => {

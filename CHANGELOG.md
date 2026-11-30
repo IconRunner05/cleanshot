@@ -4,6 +4,15 @@ Notable changes in each release. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- In the editor, Ctrl-drag a shape to drag out a copy of it.
+- In the editor, Ctrl+C with a shape selected copies the shape and Ctrl+V pastes it, a little
+  further down and right each time. With nothing selected, Ctrl+C copies the image as before,
+  and the Copy button always does.
+
 ## 1.1.0 (2026-11-13)
 
 Small improvements to capturing, the editor and the settings window. Settings files from 1.0.0

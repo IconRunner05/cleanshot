@@ -110,7 +110,9 @@ or opened as soon as you let go of the mouse.
 
 | Key | Action |
 | --- | --- |
-| Ctrl+C | Copy the image |
+| Ctrl+C | Copy the selected shape, or the image when nothing is selected |
+| Ctrl+V | Paste the copied shape |
+| Ctrl+drag | Drag out a copy of a shape |
 | Ctrl+S / Ctrl+Shift+S | Save / Save As |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Delete | Delete the selected shape |

@@ -24,8 +24,13 @@ pub enum KeyAction {
     /// Tab and Shift+Tab: the next or previous toolbar button.
     FocusNext,
     FocusPrevious,
-    /// Ctrl+C copies and Ctrl+S saves the edited screenshot.
+    /// Ctrl+S saves the edited screenshot, and Copy copies it.
     Deliver(Output),
+    /// Ctrl+C: the selected shape, for pasting in the editor, or with nothing selected the
+    /// edited screenshot.
+    Copy,
+    /// Ctrl+V: a copy of the shape last copied.
+    Paste,
     /// Ctrl+Shift+S: the user picks where to save the edited screenshot.
     SaveAs,
     /// A key for the text box being typed into.
@@ -155,7 +160,8 @@ fn idle_action(key: &str, modifiers: Modifiers) -> Option<KeyAction> {
             "[" if modifiers.shift => Some(KeyAction::Restack(Restack::Back)),
             "{" => Some(KeyAction::Restack(Restack::Back)),
             "[" => Some(KeyAction::Restack(Restack::Backward)),
-            "c" => Some(KeyAction::Deliver(Output::Copy)),
+            "c" => Some(KeyAction::Copy),
+            "v" => Some(KeyAction::Paste),
             "s" if modifiers.shift => Some(KeyAction::SaveAs),
             "s" => Some(KeyAction::Deliver(Output::Save)),
             _ => None,
@@ -377,9 +383,19 @@ mod tests {
     }
 
     #[test]
-    fn ctrl_c_copies_and_ctrl_s_saves_while_c_and_s_alone_pick_crop_and_spotlight() {
-        let copy = Some(KeyAction::Deliver(Output::Copy));
-        assert_eq!(action_for_key("c", CTRL, Activity::Idle), copy);
+    fn ctrl_c_copies_ctrl_v_pastes_and_ctrl_s_saves_while_c_and_s_alone_pick_crop_and_spotlight() {
+        assert_eq!(
+            action_for_key("c", CTRL, Activity::Idle),
+            Some(KeyAction::Copy)
+        );
+        assert_eq!(
+            action_for_key("v", CTRL, Activity::Idle),
+            Some(KeyAction::Paste)
+        );
+        assert_eq!(
+            action_for_key("v", CTRL, Activity::EditingText),
+            Some(KeyAction::Text(TextKey::Paste))
+        );
         assert_eq!(
             action_for_key("s", CTRL, Activity::Idle),
             Some(KeyAction::Deliver(Output::Save))

@@ -1,7 +1,7 @@
 use std::mem;
 
 use crate::document::{Document, PointF, RectF, Shape, ShapeEntry, ShapeId, SpotlightDim, Style};
-use crate::selection::inside;
+use crate::selection::{inside, moved};
 use crate::tool::Tool;
 
 /// One edit to a document.
@@ -197,6 +197,36 @@ impl Cropping {
     }
 }
 
+/// How far down and right of the last copy each paste lands, in image pixels.
+const PASTE_STEP: PointF = PointF { x: 16.0, y: 16.0 };
+
+/// A shape copied with Ctrl+C. Each paste adds it again on top, a step further down and right
+/// than the paste before, so repeated pastes fan out rather than stack in one place.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CopiedShape {
+    shape: Shape,
+    style: Style,
+}
+
+impl CopiedShape {
+    #[must_use]
+    pub fn of(entry: &ShapeEntry) -> Self {
+        Self {
+            shape: entry.shape.clone(),
+            style: entry.style,
+        }
+    }
+
+    /// The edit one paste makes.
+    pub fn paste(&mut self) -> Command {
+        self.shape = moved(&self.shape, PASTE_STEP);
+        Command::Add {
+            shape: self.shape.clone(),
+            style: self.style,
+        }
+    }
+}
+
 impl History {
     /// Starts the history of `document`, with nothing to undo.
     #[must_use]
@@ -375,6 +405,43 @@ mod tests {
 
     use super::*;
     use crate::document::{Color, Fill, RgbaImage};
+
+    #[test]
+    fn each_paste_adds_the_copied_shape_on_top_a_step_further_down_and_right() {
+        let image = RgbaImage::new(100, 100, vec![0; 100 * 100 * 4]).unwrap();
+        let mut history = History::new(Document::new(Arc::new(image)));
+        let rect = RectF {
+            x: 10.0,
+            y: 10.0,
+            width: 20.0,
+            height: 20.0,
+        };
+        let style = style();
+        history
+            .apply(Command::Add {
+                shape: Shape::Rect {
+                    rect,
+                    fill: Fill::Hollow,
+                },
+                style,
+            })
+            .unwrap();
+        let mut copied = CopiedShape::of(&history.document().shapes()[0]);
+        history.apply(copied.paste()).unwrap();
+        history.apply(copied.paste()).unwrap();
+        let shapes = history.document().shapes();
+        assert_eq!(shapes.len(), 3);
+        for (entry, x) in shapes.iter().zip([10.0, 26.0, 42.0]) {
+            assert_eq!(
+                entry.shape,
+                Shape::Rect {
+                    rect: RectF { x, y: x, ..rect },
+                    fill: Fill::Hollow,
+                }
+            );
+            assert_eq!(entry.style, style);
+        }
+    }
 
     /// The editor's way with a command while the Crop tool is picked.
     fn cropping_apply(history: &mut History, cropping: &mut Cropping, command: Command) {
