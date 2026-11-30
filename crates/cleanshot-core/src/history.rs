@@ -209,6 +209,7 @@ pub struct CopiedShape {
 }
 
 impl CopiedShape {
+    /// A copy of `entry`'s shape and look; the first paste lands one step from it.
     #[must_use]
     pub fn of(entry: &ShapeEntry) -> Self {
         Self {
