@@ -6,6 +6,7 @@ members = ["crates/*"]
 version = "1.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/IconRunner05/cleanshot"
 publish = false
 
 [workspace.dependencies]

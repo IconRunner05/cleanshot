@@ -12,6 +12,7 @@ Notable changes in each release. The format follows
 - In the editor, Ctrl+C with a shape selected copies the shape and Ctrl+V pastes it, a little
   further down and right each time. With nothing selected, Ctrl+C copies the image as before,
   and the Copy button always does.
+- The settings window shows the address of the GitHub repository, with a button to copy it.
 
 ## 1.1.0 (2026-11-13)
 

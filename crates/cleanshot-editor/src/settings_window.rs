@@ -11,10 +11,11 @@ use cleanshot_core::{
 };
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    App, AppContext, Bounds, Context, Div, ElementId, FocusHandle, Global, InteractiveElement,
-    IntoElement, KeyDownEvent, ParentElement, PathPromptOptions, Pixels, Render, Role,
-    ScrollHandle, SharedString, Stateful, StatefulInteractiveElement, Styled, Subscription, Task,
-    TitlebarOptions, Toggled, Window, WindowBounds, WindowHandle, WindowOptions, div, px, size,
+    App, AppContext, Bounds, ClipboardItem, Context, Div, ElementId, FocusHandle, Global,
+    InteractiveElement, IntoElement, KeyDownEvent, ParentElement, PathPromptOptions, Pixels,
+    Render, Role, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement, Styled,
+    Subscription, Task, TitlebarOptions, Toggled, Window, WindowBounds, WindowHandle,
+    WindowOptions, div, px, size,
 };
 
 use crate::caption::caption_row;
@@ -355,7 +356,8 @@ impl Render for SettingsView {
                     .text_size(px(13.0))
                     .child(notice)
             }))
-            .child(version);
+            .child(version)
+            .child(repository_row(theme, cx));
         div()
             .id("settings")
             .role(Role::Application)
@@ -513,6 +515,34 @@ impl SettingsView {
                 })),
             )
     }
+}
+
+/// The GitHub repository's address, shown and copied but never opened: Cleanshot starts no
+/// other program, a browser included.
+fn repository_row(theme: Theme, cx: &mut Context<SettingsView>) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .text_color(theme.text)
+        .text_size(px(11.0))
+        .child(env!("CARGO_PKG_REPOSITORY"))
+        .child(
+            button(
+                "Copy link",
+                "Copy the link to the GitHub repository",
+                "Copy link",
+                false,
+                theme,
+            )
+            .on_click(cx.listener(|view, _, _, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(
+                    env!("CARGO_PKG_REPOSITORY").to_owned(),
+                ));
+                view.notice = Some("Copied the link to the GitHub repository.".into());
+                cx.notify();
+            })),
+        )
 }
 
 fn show_thumbnail_row(on: bool, theme: Theme, cx: &mut Context<SettingsView>) -> impl IntoElement {
